@@ -10,46 +10,89 @@
 
 # ablit
 
-**Um agente de código e automação ultraleve no terminal para qualquer API compatível com OpenAI.**
+**Agente local ultraleve de código e automação no terminal para qualquer API compatível com OpenAI — zero Electron, zero prompt escondido inchado, diffs coloridos e /undo instantâneo.**
 
-Baixo consumo de RAM, zero Electron, sem prompts ocultos gigantes queimando seus tokens — abra o terminal, digite `ablit` e deixe o modelo ler arquivos, aplicar diffs coloridos com `/undo` instantâneo, buscar código com regex, ler documentação web e rodar comandos de shell ao vivo.
+Abra o terminal, digite `ablit` e deixe qualquer modelo (OpenAI, OpenRouter, Ollama, LM Studio, Abliteration ou URL customizada) ler arquivos, aplicar diffs cirúrgicos com backup automático, rodar grep, ler documentação web e executar comandos com saída ao vivo.
 
 ![ablit preview](assets/preview.png)
 
 ---
 
-## Por que `ablit`?
+## Por que usar o ablit?
 
-- **Qualquer endpoint OpenAI-compatible** — presets prontos para **OpenAI**, **OpenRouter**, **Ollama**, **LM Studio**, **Abliteration** ou qualquer `OPENAI_BASE_URL` customizado.
-- **8 ferramentas locais nativas** — `read_file`, `write_file`, `edit_file` (com diff colorido), `list_dir`, `find_files` (usa Everything `es.exe` no Windows + fallback multiplataforma), `grep_files`, `fetch_url` e `run_command` em streaming.
-- **Rápido por padrão, reversível por design (`/undo` + `/safe`)** — toda escrita cria backup automático em `.backups/`. Desfaça com `/undo` ou ligue `/safe` para confirmar cada ação `[Y/n]`.
-- **Pool multi-chave com failover automático (`/key`)** — alterna automaticamente em erros de cota/saldo.
-- **Visão via clipboard (`/paste`) & sessões salvas (`ablit -r`)**.
+Projetado para máxima velocidade em hardware modesto: sem interface pesada, com pool de múltiplas chaves e failover automático (`/key`), visão por clipboard (`/paste`), modo seguro opcional (`/safe`) e sessões salvas localmente (`ablit -r`).
+
+| Preset de Provedor | Base URL | Modelo Padrão | Chave de API |
+| :--- | :--- | :--- | :--- |
+| `openai` *(padrão)* | `https://api.openai.com/v1` | `gpt-4o-mini` | `OPENAI_API_KEY` ou `ABLIT_API_KEY` |
+| `openrouter` | `https://openrouter.ai/api/v1` | `anthropic/claude-sonnet-4` | `OPENAI_API_KEY` ou `ABLIT_API_KEY` |
+| `ollama` | `http://localhost:11434/v1` | `llama3.1` | Nenhuma (local) |
+| `lmstudio` | `http://localhost:1234/v1` | `local-model` | Nenhuma (local) |
+| `abliteration` | `https://api.abliteration.ai/v1` | `abliterated-model-large-flash` | `OPENAI_API_KEY` ou `ABLIT_API_KEY` |
 
 ---
 
-## Instalação Rápida
+## Loop do Agente
 
-### Windows (1 Comando)
+```mermaid
+flowchart LR
+    U["Prompt / /paste"] --> C["Streaming Chat Completion (OpenAI-Compatible)"]
+    C -->|"Quota Error"| K["KeyPool Auto-Failover (/key)"]
+    K --> C
+    C -->|"Tool Call"| G{"/safe?"}
+    G -->|"Yes"| A["Confirm [Y/n/a]"]
+    G -->|"No (AUTO)"| B["Pre-Edit Backup (.backups/ for /undo)"]
+    A --> B
+    B --> T["Local Tools (files / grep / fetch / shell)"]
+    T --> C
+    C --> S["Stream Output + Auto-Save Session"]
+```
+
+- **Reversível por padrão:** Toda escrita cria snapshot automático em `.backups/` — digite `/undo` para reverter na hora.
+- **Failover de chaves (`/key`):** Se uma chave estourar cota no meio do turno, o `KeyPool` troca automaticamente e termina a resposta.
+
+---
+
+## 8 Ferramentas Locais Integradas
+
+| Ferramenta | Função | Segurança |
+| :--- | :--- | :--- |
+| `read_file` | Lê arquivos numerados por linha com slice opcional | Somente leitura |
+| `write_file` / `edit_file` | Criação e edição cirúrgica com diff unificado colorido | Backup automático em `.backups/` |
+| `list_dir` / `find_files` | Listagem limpa e descoberta rápida (MFT `es.exe` + walk) | Somente leitura |
+| `grep_files` | Busca regex recursiva ignorando `.git`, `node_modules` e binários | Somente leitura |
+| `fetch_url` | Lê páginas web e docs direto como texto limpo | Sem perder ferramentas locais |
+| `run_command` | Executa PowerShell / bash com streaming ao vivo | `Ctrl+C` mata só o comando |
+
+---
+
+## Início Rápido
+
 ```powershell
-git clone https://github.com/scarabelotdev/ablit.git "$HOMEblit"; cd "$HOMEblit"; powershell -ExecutionPolicy Bypass -File .\install.ps1
+git clone https://github.com/scarabelotdev/ablit.git "$HOME\ablit"
+cd "$HOME\ablit"
+powershell -ExecutionPolicy Bypass -File .\install.ps1
 ```
+Abra uma nova aba do terminal e digite `ablit` (ou `ablit -p ollama -m llama3.1` para rodar 100% local).
 
-### macOS & Linux
-```bash
-git clone https://github.com/scarabelotdev/ablit.git ~/ablit && cd ~/ablit && pip install -r requirements.txt && cp .env.example .env
-python3 ~/ablit/chat.py
-```
+---
 
-### Uso Diário
-```bash
-ablit                                      # Nova sessão interativa
-ablit -r                                   # Retomar última sessão
-ablit -p ollama -m llama3.1                # 100% local via Ollama
-ablit -p openrouter -m sonnet              # OpenRouter + Claude Sonnet
-ablit --safe                               # Modo de confirmação passo a passo
-```
+## Comandos Slash Principais
+
+- `/provider` e `/model` — Troca provedor e modelo ao vivo.
+- `/undo` e `/safe` — Reverte edições recentes ou exige confirmação `[Y/n]`.
+- `/paste` e `/image <caminho>` — Cola screenshots direto do clipboard pro modelo.
+- `/resume` e `/compact` — Retoma sessões salvas ou compacta turnos antigos.
+
+---
+
+## Privacidade & Solução de Problemas
+
+- `.env`, `keys.json`, `.backups/`, `.history` e `sessions/` ficam 100% locais e no `.gitignore`.
+- Se `ablit` não for reconhecido após instalar, abra uma nova janela do terminal para recarregar o `PATH`.
+
+---
 
 ## Licença
 
-[MIT](LICENSE)
+Licença MIT — veja [LICENSE](LICENSE).

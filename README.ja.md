@@ -10,36 +10,80 @@
 
 # ablit
 
-**あらゆる OpenAI 互換 API に対応する、超軽量ローカルターミナルコーディング＆自動化エージェント。**
+**OpenAI 互換 API すべてに対応する超軽量ローカル CLI コーディングエージェント — Electron 不要・カラー diff・即 `/undo`・自動キー切替。**
 
-低メモリ・Electron 不要・隠れた巨大プロンプトなし。ターミナルで `ablit` を起動するだけで、ファイル読書き、カラー diff＋即時 `/undo`、高速検索、ドキュメント取得、ライブシェル実行まで完結します。
+OpenAI・OpenRouter・Ollama・LM Studio・Abliteration など任意のエンドポイントに接続し、ファイル編集・grep・Web ドキュメント取得・シェル実行をターミナルから軽快に行えます。
 
 ![ablit preview](assets/preview.png)
 
 ---
 
-## 主な特徴
+## なぜ ablit なのか
 
-- **マルチプロバイダー対応:** **OpenAI** / **OpenRouter** / **Ollama** / **LM Studio** / **Abliteration** / 任意の `OPENAI_BASE_URL` に対応。
-- **8 つの組み込みローカルツール:** `read_file`, `write_file`, `edit_file`, `list_dir`, `find_files`（Windows では Everything MFT 高速検索）, `grep_files`, `fetch_url`, `run_command`。
-- **安全設計 (`/undo` & `/safe`):** すべての編集前に `.backups/` へ自動スナップショットを保存。
-- **複数 API キー自動フェイルオーバー (`/key`)**・**クリップボード画像貼り付け (`/paste`)**・**会話自動保存 (`ablit -r`)**。
+隠しシステムプロンプトによるトークン浪費を排し、`.backups/` 自動バックアップ・マルチキーフェイルオーバー（`/key`）・クリップボード画像貼付（`/paste`）・セッション自動保存を備えています。
+
+| プリセット | Base URL | 既定モデル | API キー |
+| :--- | :--- | :--- | :--- |
+| `openai` | `https://api.openai.com/v1` | `gpt-4o-mini` | `OPENAI_API_KEY` |
+| `openrouter` | `https://openrouter.ai/api/v1` | `anthropic/claude-sonnet-4` | `OPENAI_API_KEY` |
+| `ollama` | `http://localhost:11434/v1` | `llama3.1` | 不要（ローカル） |
+| `lmstudio` | `http://localhost:1234/v1` | `local-model` | 不要（ローカル） |
+
+---
+
+## エージェントループ
+
+```mermaid
+flowchart LR
+    U["Prompt / /paste"] --> C["Streaming Chat Completion (OpenAI-Compatible)"]
+    C -->|"Quota Error"| K["KeyPool Auto-Failover (/key)"]
+    K --> C
+    C -->|"Tool Call"| G{"/safe?"}
+    G -->|"Yes"| A["Confirm [Y/n/a]"]
+    G -->|"No (AUTO)"| B["Pre-Edit Backup (.backups/ for /undo)"]
+    A --> B
+    B --> T["Local Tools (files / grep / fetch / shell)"]
+    T --> C
+    C --> S["Stream Output + Auto-Save Session"]
+```
+
+- 書き込み前に必ず `.backups/` へ退避するため `/undo` でいつでも復元できます。
+
+---
+
+## 8 つのローカルツール
+
+| ツール | 機能 |
+| :--- | :--- |
+| `read_file` / `write_file` / `edit_file` | 行番号付き読込・カラー diff 付き編集（`/undo` 対応） |
+| `list_dir` / `find_files` / `grep_files` | Everything `es.exe` 高速検索＆正規表現 grep |
+| `fetch_url` | Web ページ・技術文書をクリーンに取得 |
+| `run_command` | PowerShell / bash のライブストリーミング実行 |
 
 ---
 
 ## クイックスタート
 
 ```powershell
-# Windows (1 コマンド)
-git clone https://github.com/scarabelotdev/ablit.git "$HOMEblit"; cd "$HOMEblit"; powershell -ExecutionPolicy Bypass -File .\install.ps1
+git clone https://github.com/scarabelotdev/ablit.git "$HOME\ablit"
+cd "$HOME\ablit"
+powershell -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
-```bash
-# macOS / Linux
-git clone https://github.com/scarabelotdev/ablit.git ~/ablit && cd ~/ablit && pip install -r requirements.txt && cp .env.example .env
-python3 ~/ablit/chat.py
-```
+---
+
+## 主要スラッシュコマンド
+
+`/provider`・`/model`・`/undo`・`/safe`・`/paste`・`/resume`・`/compact`・`/key`・`/guide`。
+
+---
+
+## プライバシー
+
+認証情報・履歴・バックアップ・セッションはすべてローカル保持され `.gitignore` 対象です。
+
+---
 
 ## ライセンス
 
-[MIT](LICENSE)
+MIT License — 詳細は [LICENSE](LICENSE) を参照してください。
